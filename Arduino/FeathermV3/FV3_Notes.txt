@@ -1,0 +1,234 @@
+Development Notes for Featherm V3
+_______________________________________________________________________________
+2025-1-27
+
+going to try adding wifi autonomous AP HTTP configuration so this thing can be
+used without having a dev environment. a few weeks ago tried the basics
+(huzzah_server) and it seems to work at all.
+
+have been prototyping the actual pages in python on waalrus.
+
+FEATHERM_3_0 forked from FEATHERM_2_13
+
+$ rlog $(cat Tagfiles) \
+  | sed -e 's,\.\./libraries/,,' \
+  | awk '/Working file:/{f=$NF} /FEATHERM_3/{print f,$0}' \
+  | sed -e 's/FEATHERM_3_\([^:]*\):/\1/' \
+  | tabmat -nc
+
+    ------------------------------
+    x                         0   
+    ------------------------------
+    Command/Command.cpp       1.1 
+    Command/Command.h         1.1 
+    DOW/DOW.cpp               1.11
+    DOW/DOW.h                 1.9 
+    Datalogger/Datalogger.cpp 1.7 
+    Datalogger/Datalogger.h   1.7 
+    FV3_Manual.txt            1.8 
+    FV3_Notes.txt             1.1 
+    FeathermV3.ino            1.30
+    Jsonwriter/Jsonwriter.cpp 1.3 
+    Jsonwriter/Jsonwriter.h   1.2 
+    NVConfig/NVConfig.cpp     1.11
+    NVConfig/NVConfig.h       1.8 
+    SHT40/SHT40.cpp           1.3 
+    SHT40/SHT40.h             1.2 
+    ------------------------------
+
+dev plan
+
+   1.  get basic webserver mode working
+    a. #include <ESP8266WebServer.h>
+    b. a new stable network state for config that disables normal operation
+    c. if switch held for 2s instead of WPS mode go into config
+        shut down network, bring up AP
+    d. at reset a wait state for 5s? before doing anything
+        to allow time to interrupt it
+        for dev could instead drop directly into config mode
+
+   2.  build a few simple pages with navigation between them
+    a.  root shows fw rev, status, etc.
+    b.  live reads and displays all sensors when loaded
+    c.  config form
+    d.  restart
+       need page boilerplate functions or strings because a lot will be shared
+
+   3.  completing config form and handling post to update
+
+   4.  try adding page not found handler
+
+---
+main loop is currently
+    command.poll();
+    net_maint();      // drive network state machine
+    sandr();          // sampling and initiating/continuing http calls
+_______________________________________________________________________________
+2025-1-28
+
+would like to put the config mode stuff in a separate file but that's not
+really the best partitioning because there is still a lot of interaction
+back and forth (main loop, access to config and devices etc.)
+
+need to separate the device mode state machine (which doesn't exist) from
+the network state machine
+
+device modes
+    startup pause
+    normal
+    configuration / AP
+    maybe webserver but not as it's own AP?
+maybe should be inactivity timeout on config mode to restart
+so we don't get stuck there? but then what about server mode.
+
+network states
+    all the usual
+    plus a few new ones
+state groups are probably specific to a device mode
+
+Configuration Mode Screens
+    ----------------------------------------
+   |                 Home                   |
+   |MAC Address         XX:XX:XX:XX:XX:XX   |
+   |FW Revision         $..                 |
+   |Uptime              nn                  |
+   |                                        |
+   |   Configure     Live         Restart   |
+    ----------------------------------------
+
+    ----------------------------------------
+   |                 Live                   |
+   |  Sensor                   Value        |
+   |                                        |
+   |                                        |
+   |                                        |
+    ----------------------------------------
+
+    ----------------------------------------
+   |               Network                  |
+   |WiFi SSID           ____________________|
+   |Password            ____________________|
+   |Alternate SSID      ____________________|
+   |Password            ____________________|
+   |Server URL          ____________________|
+   |Second URL          ____________________|
+   |Second URL Use      ____________________|
+   |                                        |
+   |            Data Collection             |
+   |Sample Period       ____________________|
+   |Subsample Period    ____________________|
+   |Report Period       ____________________|
+   |System Stats Period ____________________|
+   |Server Timeout      ____________________|
+   |Restart after Fails ____________________|
+   |                                        |
+   |Restore Defaults   Revert   Save        |
+   |                                        |
+   |Exit                                    |
+    ----------------------------------------
+
+________________________________________________________________________
+2025-1-29
+
+code restructuring
+
+    NVConfig        DOW   SHT40
+       |             |      |
+       *             +--+---+
+                        |
+                     sensors
+Datalogger              |
+Jsonwriter              *        network SM -- shared by different modes?
+    |                             |  |
+    | +--------------------+---------+--------+
+    | |                    |      |           |
+   reporter         Config |      |           | Jsonwriter
+   sampler          Mapper |      |           |  |
+      |                 |  |      |           |  |
+    NORMAL             CONFIGURE  |         SERVER? -- major modes
+      |                    |      |           |        attached to
+      +--------------------+------------------+        loop()
+                           |      |
+                Command    |      |
+                   |       |      |  *
+                 debug     |      |  |
+                  cmds     |      | timebase
+                   |       |      |  |
+                -----------------------
+                  FeathermV3.ino -- main wrapper
+                      setup()
+                      loop()
+
+background services
+    time
+    network                          <------------
+    debug command                                possible state machines
+foreground tasks that are major mode dependent  <--
+    sampler
+    reporter
+    configurator
+    server?
+libraries and composed libraries
+    sensor pack
+    DOW
+    SHT40
+
+________________________________________________________________________
+2025-2-1
+
+massive code reorg yesterday splitting the ino into several modules
+FEATHERM_3_0_1
+burned this into feather huzzah (with switch function disabled) and it works
+
+dependencies so far, shown by indent (there are additional deps)
+
+    ConfigMapper
+    FeathermV3
+        Netmachine
+      Normal
+          Platform
+            Sysstats
+
+now can get back to adding new major modes in addition to normal.
+start with startup delay mode for 5s
+requires disabling/not auto starting network state machine too
+make setNetworkState private and add something like start/stop etc.
+and isNetworkUp
+________________________________________________________________________
+2025-2-2
+
+integrated webconfig mode and it basically works.
+can see root and config pages and distinguish get and post.
+it's showing nvram values.
+
+now need to handle post and setting configs, taking actions
+
+also have to change all the use of config (server -> url etc.)
+
+and finishing implementing config mapper handlers
+
+started hooking form inputs. they work a bit (default encoding)
+but something is wrong with "some" strings like server urls
+seems to be related to length, not characters.
+.. was printing String not c_str()
+
+ok finish wiring together post form with ConfigMapper
+________________________________________________________________________
+2025-2-3
+
+got through 1st pass of webconfig mode and it works.
+can edit configs, revert/reload and save.
+
+but now have to convert operation to the new configs (url) not old (server)
+________________________________________________________________________
+2025-2-5
+
+remaining todos for 1st version of F3
+
+[x]  test change from server/port/path to url config
+[x]  fix button handling and let us get into cfg
+[ ]  if url2 set need to rerun start_http 1/2 more times depending on settings and success of first
+[ ]  if ssid2 set need to alternate trying in network bring up
+[x]  add more info to config root page
+[x]  implement config live page
+

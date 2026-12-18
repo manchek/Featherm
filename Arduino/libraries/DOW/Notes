@@ -1,0 +1,275 @@
+Dallas One-Wire library for Arduino
+_______________________________________________________________________________
+2022-10-6
+
+trying to get DOW running on Feather Huzzah
+
+(copied from ESP8266_Notes)
+
+    repeated experiment (feather_serial on artoo) and got similar numbers.
+    did pulses with no delay, and 1, 2, 5us.
+    observed pulses were approx 2us, 3, 4, 7us.
+    this is fast enough to drive one-wire, though not all that well.
+
+    DS18S20
+        can be powered from 3.0-5.5V so 3.3V compatible!
+        write '1' pulse 1-15us
+        write '0' 60-120us
+        start to strong pull-up 10us max
+        reset time 480us x 2
+
+    what about pin direction, did:
+        write low
+        mode input
+        read
+        write hi
+        mode output
+        write lo
+        write hi
+
+    get 1us lo pulse with decaying trailing edge then 1.6us pulse at t0+6us
+    took out read now 2nd pulse starts at t0+5.5us
+
+        t0
+        |
+     ---+   +--------+  +----
+        |  /         |  |
+        +-+          +--+
+
+________________________________________________________________________
+2022-10-7
+
+brought over ancient code from src/dow/lib (1998).
+
+got the basic reset and bit timing working
+added ROM functions which seem to work
+added DS1820 functions
+
+there is some sort of flakiness going on.
+often get 85C (bogus) temp readings.
+affected by stuff like grounding the board(?)
+comms don't seem to be bad: search rom is reliable
+
+example of bad points:
+
+    12:13:42.728 -> searching:
+    12:13:42.761 -> convert
+    12:13:43.523 -> 10B23E1300080072 22.562500
+    12:13:43.556 -> searching:
+    12:13:43.556 -> 10B23E1300080072 2D 00 4B 46 FF FF 03 10 DD
+
+    12:13:43.623 -> searching:
+    12:13:43.623 -> convert
+    12:13:44.385 -> 10B23E1300080072 85.000000
+    12:13:44.418 -> searching:
+    12:13:44.418 -> 10B23E1300080072 AA 00 4B 46 FF FF 0C 10 87
+
+    12:13:44.484 -> searching:
+    12:13:44.484 -> convert
+    12:13:45.247 -> 10B23E1300080072 85.000000
+    12:13:45.280 -> searching:
+    12:13:45.280 -> 10B23E1300080072 AA 00 4B 46 FF FF 0C 10 87
+
+    12:13:45.346 -> searching:
+    12:13:45.346 -> convert
+    12:13:46.109 -> 10B23E1300080072 23.812500
+    12:13:46.142 -> searching:
+    12:13:46.175 -> 10B23E1300080072 30 00 4B 46 FF FF 0F 10 B8
+
+do the CRCs check out?
+
+CRC = x^8 + x^5 + x^4 + 1
+
+    main()
+    {
+        static unsigned char buf[] = {
+            0x10, 0xB2, 0x3E, 0x13, 0x00, 0x08, 0x00, 0x72
+    /*
+            0x30, 0x00, 0x4B, 0x46, 0xFF, 0xFF, 0x0F, 0x10, 0xB8
+            0xAA, 0x00, 0x4B, 0x46, 0xFF, 0xFF, 0x0C, 0x10, 0x87
+    */
+        };
+        int i, j;
+        unsigned char  s = 0;
+        for (i = 0; i < sizeof(buf); i++) {
+            unsigned char b = buf[i];
+            printf("%d. b=%02x\n", i, b);
+            for (j = 0; j < 8; j++) {
+                unsigned char q = (s ^ b) & 1;
+                b >>= 1;
+                s = (s >> 1) ^ (q ? 0x8c : 0);
+                printf(" %02x", s);
+            }
+            printf("\n");
+        }
+    }
+
+they all seem ok, device IDs and 9-byte scratchpad
+
+this is all with 3v3 power supply from feather.
+no parasite power being supplied, just pin drive high.
+it looks ok on scope but ..
+
+adding 3v3 power to each sensor seems to fix it.
+huh.
+
+---
+got it blended with wino wifi and sending HTTP PUT requests to
+//waalrus/therm-api
+body not getting there
+
+tried with curl which works
+
+    == Info: Hostname was NOT found in DNS cache
+    == Info:   Trying ::1...
+    == Info: Connected to localhost (::1) port 80 (#0)
+    => Send header, 164 bytes (0xa4)
+    0000: 50 55 54 20 2f 74 68 65 72 6d 2d 61 70 69 2f 74 PUT /therm-api/t
+    0010: 65 73 74 31 2f 6d 79 73 65 6c 66 20 48 54 54 50 est1/myself HTTP
+    0020: 2f 31 2e 31 0d 0a 55 73 65 72 2d 41 67 65 6e 74 /1.1..User-Agent
+    0030: 3a 20 63 75 72 6c 2f 37 2e 33 38 2e 30 0d 0a 48 : curl/7.38.0..H
+    0040: 6f 73 74 3a 20 6c 6f 63 61 6c 68 6f 73 74 0d 0a ost: localhost..
+    0050: 41 63 63 65 70 74 3a 20 2a 2f 2a 0d 0a 43 6f 6e Accept: */*..Con
+    0060: 74 65 6e 74 2d 4c 65 6e 67 74 68 3a 20 32 31 0d tent-Length: 21.
+    0070: 0a 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 61 .Content-Type: a
+    0080: 70 70 6c 69 63 61 74 69 6f 6e 2f 78 2d 77 77 77 pplication/x-www
+    0090: 2d 66 6f 72 6d 2d 75 72 6c 65 6e 63 6f 64 65 64 -form-urlencoded
+    00a0: 0d 0a 0d 0a                                     ....
+    => Send data, 21 bytes (0x15)
+    0000: 7b 22 72 65 71 75 65 73 74 22 3a 22 69 73 20 74 {"request":"is t
+    0010: 68 69 73 22 7d                                  his"}
+    == Info: upload completely sent off: 21 out of 21 bytes
+    <= Recv header, 17 bytes (0x11)
+    0000: 48 54 54 50 2f 31 2e 31 20 32 30 30 20 4f 4b 0d HTTP/1.1 200 OK.
+    0010: 0a                                              .
+    <= Recv header, 37 bytes (0x25)
+    0000: 44 61 74 65 3a 20 46 72 69 2c 20 30 37 20 4f 63 Date: Fri, 07 Oc
+    0010: 74 20 32 30 32 32 20 31 38 3a 35 36 3a 34 34 20 t 2022 18:56:44 
+    0020: 47 4d 54 0d 0a                                  GMT..
+    == Info: Server Apache/2.4.10 (Debian) is not blacklisted
+    <= Recv header, 32 bytes (0x20)
+    0000: 53 65 72 76 65 72 3a 20 41 70 61 63 68 65 2f 32 Server: Apache/2
+    0010: 2e 34 2e 31 30 20 28 44 65 62 69 61 6e 29 0d 0a .4.10 (Debian)..
+    <= Recv header, 19 bytes (0x13)
+    0000: 43 6f 6e 74 65 6e 74 2d 4c 65 6e 67 74 68 3a 20 Content-Length: 
+    0010: 33 0d 0a                                        3..
+    <= Recv header, 26 bytes (0x1a)
+    0000: 43 6f 6e 74 65 6e 74 2d 54 79 70 65 3a 20 74 65 Content-Type: te
+    0010: 78 74 2f 70 6c 61 69 6e 0d 0a                   xt/plain..
+    <= Recv header, 2 bytes (0x2)
+    0000: 0d 0a                                           ..
+    <= Recv data, 3 bytes (0x3)
+    0000: 6f 6b 0a                                        ok.
+    == Info: Connection #0 to host localhost left intact
+
+PUT /therm-api/test1/myself HTTP/1.1
+User-Agent: curl/7.38.0
+Host: localhost
+Accept: */*
+Content-Length: 21
+Content-Type: application/x-www-form-urlencoded
+
+{"request":"is this"}
+
+added content-length and use .write() for doc body and
+
+ARGS: 
+
+CONTENT_LENGTH=133
+CONTEXT_DOCUMENT_ROOT=/var/www/html
+CONTEXT_PREFIX=
+DOCUMENT_ROOT=/var/www/html
+GATEWAY_INTERFACE=CGI/1.1
+HTTP_CONNECTION=close
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PWD=/usr/lib/cgi-bin/therm
+QUERY_STRING=
+REMOTE_ADDR=192.168.1.71
+REMOTE_PORT=62376
+REQUEST_METHOD=PUT
+REQUEST_SCHEME=http
+REQUEST_URI=/therm-api/98cdac3fd15d
+SCRIPT_FILENAME=/usr/lib/cgi-bin/therm/therm-api.cgi
+SCRIPT_NAME=/therm-api/98cdac3fd15d
+SERVER_ADDR=192.168.1.3
+SERVER_ADMIN=webmaster@localhost
+SERVER_NAME=192.168.1.3
+SERVER_PORT=80
+SERVER_PROTOCOL=HTTP/1.0
+SERVER_SIGNATURE=<address>Apache/2.4.10 (Debian) Server at 192.168.1.3 Port 80</address>
+SERVER_SOFTWARE=Apache/2.4.10 (Debian)
+
+{"probes":[{"id":"10B23E1300080072", "value":21.0},{"id":"105A3A13000800E5", "value":21.1},{"id":"10B64F130008000E", "value":21.2},]}
+
+________________________________________________________________________
+2022-10-10
+
+have been running probes all weekend.
+some are reliable, some not. very dependent on environment.
+
+had 4 identical therm probes (2-wire) plugged in and one had 99.999% ok
+read rate while other 3 had 50% average, sometimes as low as 20%.
+
+moved them around and now all 4 reading very reliably.
+
+1. need to revisit timing. look at hlt9 code for pulse widths.
+2. also never put in a pullup resistor. using resistor to 0V, the inherent pullup of pin 0 seems to be 5k.
+3. or any strong pullup for convert.
+4. and could add check for 85C (power on register values) and retry a few times.
+
+hlt9.asm:
+
+conversion time allows 800ms
+
+rs1820 : disable power, output lo, 500us, output hi, 500us - no presence detect
+
+tx1820 : output enabled just during send
+         pulse for '1' is 2us (2 instructions) lo, then hi for 60us delay
+         pulse for '0' is 62us lo
+         recovery time between bits about 4us (4 instructions)
+
+rx1820 : pulse is lo for 2us (2 instructions), 15us delay then sample, then 60us delay
+
+data sheet:
+
+conversion time 750ms max.
+SPU on 10us max (from start command issued, which is not well defined).
+convert command = 0x44 which means last bit in command sent is '0'.
+wonder if 'issued' means the trailing edge of the 0 bit? hopefully.
+active current during conversion is only 1.5mA max.
+
+communication timing
+reset time 480us each lo then hi. presence detect starts 15-60us from reset hi then pulse length 60-240us
+ this means a short guaranteed window of 60us (latest start) to 75us (earliest end).
+ so maybe 70us for a single check.
+bit time slot 60-120us (why is there a max?), recovery time between bits (hi) 1us min
+write '0' lo time 60-120us
+write '1' lo time 1-15us
+read sample at 15us, not well defined, says "max". timing shows master sampling just before 15us.
+________________________________________________________________________
+2022-10-12
+
+ran for a few days.
+quite a few conversion errors but working around it.
+
+switched to using pins 4,5 for DATA,SPU to see if that helps.
+seems to work.
+also use pin 0 / red LED for status light.
+
+ah: so, that LED would also be loading the _device_ pulling the bus low.
+how stupid.
+maybe this will help.
+
+---
+installed latest arduino on blep and built, flashed a second feather there.
+also seems to work.
+
+-> with data on pin 4, search finds ROM 0000000000000000 and then faults
+   and resets (if no pullup or probes). wtf.
+
+think the fault may be divide by zero in temperature conversion?
+
+and that is maybe hiding a second fault which is reading all 00 ROM
+will never terminate. looked at hlt9 code and there was a SHORT bit
+if no '1' bits ever discovered. need to add that.
+

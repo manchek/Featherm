@@ -1,0 +1,120 @@
+Featherm V3 Theory of Operation
+_______________________________________________________________________________
+
+Monitor
+-------
+
+   Serial port 115200 baud, 3.3V only.
+
+   Commands:
+
+   st                           Show device status (version and uptime)
+
+   net                          Show device network status
+   net reset                    Set RESTART state
+
+   log                          Dump accumulated (unsent) probe log buffer
+
+   nv set {name} {value}        Add or replace NV setting
+   nv unset {name}              Remove NV setting
+   nv show                      Dump current NV settings
+   nv save                      Write NV buffer to nonvolatile storage
+   nv reset                     Reset NV buffer to default settings
+
+   wps                          Enter WPS learn state
+
+   reset                        Hard reset/restart
+
+NV Settings
+-----------
+
+   Name    Type    Default/Fallback   Values    Description
+   ------- ------- ------------------ --------- ------------------------------
+   auth    string  wps                wps|pass  WiFi auth method to use,
+                                                WPS secret or SSID/password.
+   path    string  /therm-api/upload                     
+
+   method  string  put                put       HTTP method for API call.
+
+   sample  int     60                           Number of seconds between
+                                                taking probe samples.
+
+   subsample  int   1                           Time interval to sub-sample
+                                                digital input for stats.
+
+   report  int     60                           Number of seconds to report
+                                                current samples via HTTP.
+                                                Ideally a multiple of sample.
+
+   sysstats  int   3600                         Time interval to report stats
+                                                via HTTP.
+
+   ssid    string  ''                           WiFi SSID if auth='pass'.
+
+   pass    string  ''                           WiFi password if auth='pass'.
+
+   server  string  ''                           Hostname (FQDN) or IP addr
+                                                of HTTP API server.
+
+   port    int     80                           Server HTTP port.
+
+   fails   int     10                 0, >0     If >0 firmware will restart
+                                                when this number of network
+                                                retries is reached.
+
+   http_timeout int 60                          Seconds to wait in HTTP call
+                                                after which we reboot.
+   ------- ------- ------------------ --------- ------------------------------
+
+LED Signals
+-----------
+
+    Blue:
+
+    Normal operation is a short blink of blue LED every 1s.
+
+    Blue on/off at 1s intervals is state NETWK_RESTART, waiting for WiFi.
+
+    Solid blue on indicates stuck in WiFi negotiation.
+
+    Two blinks every 1s of blue is waiting for WPS binding.
+
+    Red:
+
+    Red indicates that some operation such as reading probes or attempting
+    HTTP upload is going on.
+
+Button
+------
+
+    GPIO0 (red LED) button starts WPS learn cycle if held for 3s.
+
+Versions
+--------
+
+$ rlog $(cat Tagfiles) \
+  | sed -e 's,\.\./libraries/,,' \
+  | awk '/Working file:/{f=$NF} /FEATHERM_2/{print f,$0}' \
+  | sed -e 's/FEATHERM_2_\([^:]*\):/\1/' \
+  | tabmat -nc
+
+    -----------------------------------------------------------------------------------
+    x                         1   2   3    4    5    6    7    8    9    10   11   12  
+    -----------------------------------------------------------------------------------
+    Command/Command.cpp                    1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1 
+    Command/Command.h                      1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1 
+    DOW/DOW.cpp               1.8 1.8 1.8  1.9  1.9  1.9  1.9  1.10 1.10 1.10 1.11 1.11
+    DOW/DOW.h                 1.7 1.7 1.7  1.8  1.8  1.8  1.8  1.8  1.8  1.8  1.9  1.9 
+    Datalogger/Datalogger.cpp 1.4 1.5 1.5  1.5  1.5  1.5  1.5  1.5  1.5  1.6  1.7  1.7 
+    Datalogger/Datalogger.h   1.4 1.5 1.5  1.5  1.5  1.5  1.5  1.5  1.5  1.6  1.7  1.7 
+    FeathermV2.ino            1.8 1.9 1.12 1.12 1.13 1.17 1.20 1.21 1.23 1.24 1.25 1.27
+    Featherm_Manual.txt                                   1.4  1.4  1.4  1.5  1.6  1.6 
+    Jsonwriter/Jsonwriter.cpp                                                 1.3  1.3 
+    Jsonwriter/Jsonwriter.h                                                   1.2  1.2 
+    NVConfig/NVConfig.cpp     1.8 1.8 1.8  1.8  1.8  1.9  1.9  1.9  1.10 1.10 1.10 1.10
+    NVConfig/NVConfig.h       1.5 1.5 1.5  1.5  1.5  1.6  1.6  1.6  1.7  1.7  1.7  1.7 
+    Notes                     1.3 1.4 1.4  1.5            1.8  1.8  1.11 1.11 1.12 1.12
+    SHT40/SHT40.cpp                        1.1  1.1  1.2  1.2  1.2  1.2  1.2  1.2  1.2 
+    SHT40/SHT40.h                          1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1  1.1 
+    -----------------------------------------------------------------------------------
+

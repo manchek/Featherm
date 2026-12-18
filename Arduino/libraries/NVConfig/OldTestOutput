@@ -1,0 +1,93 @@
+Initialize
+NVConfig ver 55555555 != deadbeef
+  returns 0
+0000: ef be ad de ff 55 55 55 55 55 55 55 55 55 55 55 | ~~~~~UUUUUUUUUUU
+0010: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0020: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0030: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0040: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0050: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0060: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0070: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+ ..
+0f80: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0f90: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0fa0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0fb0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0fc0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0fd0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0fe0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+0ff0: 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 55 | UUUUUUUUUUUUUUUU
+Dump:
+Insert keys
+  inserted entry wifi at 4
+  inserted entry server at 15
+  inserted entry test at 48
+  inserted entry sample at 71
+  inserted entry report at 83
+  inserted entry hex at 96
+  inserted entry test at 85
+  inserted entry action at 107
+Dump:
+  4 "wifi"="wps"
+  15 "server"="192.168.1.3:80/therm/v1"
+  48 "sample"="60"
+  60 "report"="300"
+  73 "hex"="0x100"
+  85 "test"="new test value"
+  107 "action"="get"
+Retrieve keys
+  wifi="wps"
+  server="192.168.1.3:80/therm/v1"
+  nosuchkey=""
+Retrieve numerics
+  sample="60"
+  hex="256"
+  test="-1"
+  missing="-1"
+Remove same keys
+Dump:
+Insert without replace
+  inserted entry wifi at 4
+  inserted entry server at 15
+  inserted entry test at 48
+  inserted entry sample at 71
+  inserted entry report at 83
+  inserted entry hex at 96
+  failed to insert entry test
+  inserted entry action at 108
+Dump:
+  4 "wifi"="wps"
+  15 "server"="192.168.1.3:80/therm/v1"
+  48 "test"="orig test value"
+  71 "sample"="60"
+  83 "report"="300"
+  96 "hex"="0x100"
+  108 "action"="get"
+Remove all keys
+Dump:
+Insert too many keys
+  overflow at 216
+Dump: 215 keys
+And then stuff the end
+  last key: ab
+Dump: 216 keys
+0000: ef be ad de 07 07 65 6e 74 72 79 31 00 65 6e 74 | ~~~~~~entry1~ent
+0010: 72 79 31 00 07 07 65 6e 74 72 79 32 00 65 6e 74 | ry1~~~entry2~ent
+0020: 72 79 32 00 07 07 65 6e 74 72 79 33 00 65 6e 74 | ry2~~~entry3~ent
+0030: 72 79 33 00 07 07 65 6e 74 72 79 34 00 65 6e 74 | ry3~~~entry4~ent
+0040: 72 79 34 00 07 07 65 6e 74 72 79 35 00 65 6e 74 | ry4~~~entry5~ent
+0050: 72 79 35 00 07 07 65 6e 74 72 79 36 00 65 6e 74 | ry5~~~entry6~ent
+0060: 72 79 36 00 07 07 65 6e 74 72 79 37 00 65 6e 74 | ry6~~~entry7~ent
+0070: 72 79 37 00 07 07 65 6e 74 72 79 38 00 65 6e 74 | ry7~~~entry8~ent
+ ..
+0f80: 09 09 65 6e 74 72 79 32 31 30 00 65 6e 74 72 79 | ~~entry210~entry
+0f90: 32 31 30 00 09 09 65 6e 74 72 79 32 31 31 00 65 | 210~~~entry211~e
+0fa0: 6e 74 72 79 32 31 31 00 09 09 65 6e 74 72 79 32 | ntry211~~~entry2
+0fb0: 31 32 00 65 6e 74 72 79 32 31 32 00 09 09 65 6e | 12~entry212~~~en
+0fc0: 74 72 79 32 31 33 00 65 6e 74 72 79 32 31 33 00 | try213~entry213~
+0fd0: 09 09 65 6e 74 72 79 32 31 34 00 65 6e 74 72 79 | ~~entry214~entry
+0fe0: 32 31 34 00 09 09 65 6e 74 72 79 32 31 35 00 65 | 214~~~entry215~e
+0ff0: 6e 74 72 79 32 31 35 00 03 01 61 62 00 00 ff ff | ntry215~~~ab~~~~
+Remove all keys
+Dump:

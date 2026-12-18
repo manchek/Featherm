@@ -1,0 +1,74 @@
+Notes on arduino Config library
+_______________________________________________________________________________
+2023-6-3
+
+uses ESP8266 EEPROM library to get a flash sector (4k)
+the EEPROM interface is pretty clunky and doesn't do much.
+put at least a K/V store on top of that for storing NV settings.
+
+sector format is just a magic number and then any number of K/V records with
+key and value length as 2 bytes. end of config is marked by FF byte.
+
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+   +--+--+--+--+
+|   magic   |03|06|      00|               00| ..|FF|  |  |  |
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+   +--+--+--+--+
+
+magic is used (along with a quick 'fsck' of records) to validate the contents
+at startup time. if that fails, we go back to defaults.
+
+tried a first cut. ConfigMgr has a global instance Config
+there is a Cursor subtype that can be used to iterate, etc.
+
+2023-6-4
+
+too painful to read/write EEPROM one object at a time.
+to even look at a key, have to copy it out etc.
+and don't want yet another in-memory copy of my own.
+but there is getDataPtr() which just returns the EEPROM buffer.
+
+so back to API needed
+   initialize (from EEPROM and validate)
+   save (back to flash)
+   iterate over entries (K/V pairs)
+   find an entry by key
+   insert/replace an entry (failing cleanly if out of space)
+   delete an entry
+
+________________________________________________________________________
+2023-6-5
+
+finished rewrite with direct access to EEPROM underlying storage.
+it seems stable enough to start using.
+
+________________________________________________________________________
+2023-12-5
+
+newer arduino environment tripped over the Config name.
+try renaming to NVConfig.
+
+________________________________________________________________________
+2025-1-24
+
+have been working on http configuration for featherm.
+NVConfig is mostly ok for this but could use some enhancements.
+
+x ability to revert marked-up live config to NV state
+  NVConfig.initialize could do this by calling EEPROM.begin
+  which seems to re-read.
+
+x insert-if-changed() interface to check existing and not modify unless needed
+  instead change insert to do nothing if value not different
+
+x a corresponding get-and-tell-if-dirty()
+
+x able to know which config values have been changed
+  is there some way to allocate a bit for this somewhere to know if an
+  entry has been inserted? it would have to be cleared on save/commit.
+  maybe could take hi bit of key length byte. keys don't need to be >127 long.
+  dirty bits can be saved but then must be cleared.
+  clear also on init/load.
+
+- need to finish (start) the init time fsck
+  to make sure the formatting isn't corrupted
+  now will also need to check for (keylen & 128)
+
